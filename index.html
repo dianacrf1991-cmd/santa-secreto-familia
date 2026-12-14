@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amigo Secreto Navideño - Sorteo en Tiempo Real</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Mountains of Christmas para títulos festivos e Inter para legibilidad -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Canvas Confetti para celebración al descubrir -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navidad: {
+                            rojo: '#B91C1C',
+                            rojoOscuro: '#7F1D1D',
+                            verde: '#14532D',
+                            verdeClaro: '#166534',
+                            dorado: '#D97706',
+                            doradoClaro: '#FBBF24',
+                            crema: '#FFFBEB',
+                            cremaOscuro: '#FEF3C7'
+                        }
+                    },
+                    fontFamily: {
+                        festivo: ['"Mountains of Christmas"', 'cursive'],
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Fondo festivo con textura sutil */
+        body {
+            background: radial-gradient(circle at top, #14532D 0%, #052e16 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animación de copos de nieve */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            color: rgba(255, 255, 255, 0.7);
+            user-select: none;
+            pointer-events: none;
+            z-index: 1;
+            animation-name: fall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+        }
+
+        @keyframes fall {
+            0% { transform: translateY(-10vh) rotate(0deg); }
+            100% { transform: translateY(110vh) rotate(360deg); }
+        }
+
+        /* Tarjeta raspa y gana / Sobre 3D */
+        .envelope-container {
+            perspective: 1000px;
+        }
+        .card-flip {
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            transform-style: preserve-3d;
+        }
+        .card-flip.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* Efecto de brillo dorado */
+        .gold-shimmer {
+            background: linear-gradient(45deg, #D97706 0%, #FBBF24 50%, #D97706 100%);
+            background-size: 200% auto;
+            animation: shimmer 3s linear infinite;
+        }
+        @keyframes shimmer {
+            to { background-position: 200% center; }
+        }
+
+        /* Ocultar scrollbar en listas limpias */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #FEF3C7; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #D97706; border-radius: 10px; }
+    </style>
+</head>
+<body class="font-sans text-stone-800 antialiased selection:bg-navidad-rojo selection:text-white">
+
+    <!-- Contenedor de Nieve -->
+    <div id="snow-container" aria-hidden="true"></div>
+
+    <!-- Notificación Toast Flotante (Reemplaza alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Personalizado de Confirmación -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-navidad-crema border-2 border-navidad-dorado rounded-2xl max-w-md w-full p-6 shadow-2xl transform transition-all scale-95 opacity-0" id="confirm-modal-box">
+            <div class="flex items-center gap-3 text-navidad-rojo mb-3">
+                <i data-lucide="sparkles" class="w-7 h-7 text-navidad-dorado"></i>
+                <h3 id="confirm-title" class="text-xl font-bold">Confirmar Acción</h3>
+            </div>
+            <p id="confirm-message" class="text-stone-700 mb-6 text-sm leading-relaxed"></p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl font-medium text-stone-600 hover:bg-stone-200 transition">
+                    Cancelar
+                </button>
+                <button id="confirm-ok-btn" class="px-5 py-2.5 rounded-xl font-semibold bg-navidad-rojo text-white hover:bg-navidad-rojoOscuro shadow-md transition">
+                    Sí, continuar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor Principal -->
+    <div class="relative z-10 max-w-3xl mx-auto px-4 py-6 sm:py-10">
+        
+        <!-- Encabezado Principal -->
+        <header class="text-center mb-8">
+            <div class="inline-flex items-center justify-center gap-2 bg-navidad-rojo/90 text-navidad-crema px-4 py-1.5 rounded-full text-xs font-semibold tracking-wider uppercase mb-3 border border-navidad-doradoClaro/40 shadow-lg">
+                <i data-lucide="gift" class="w-4 h-4 text-navidad-doradoClaro"></i>
+                <span>Edición Intercambio Simultáneo</span>
+            </div>
+            <h1 class="font-festivo text-5xl sm:text-6xl text-navidad-crema drop-shadow-[0_4px_4px_rgba(0,0,0,0.5)] tracking-wide">
+                Amigo Secreto Navideño
+            </h1>
+            <p class="text-navidad-cremaOscuro/90 text-sm sm:text-base mt-2 max-w-lg mx-auto">
+                Crea una sala, comparte el código con tu familia o amigos y descubran al mismo tiempo a quién le darán su regalo.
+            </p>
+        </header>
+
+        <!-- Barra de Navegación Rápida de Sala Activa -->
+        <div id="room-header-bar" class="hidden bg-navidad-crema/95 backdrop-blur border-2 border-navidad-dorado rounded-2xl p-4 mb-6 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="text-center sm:text-left">
+                <span class="text-xs font-bold uppercase tracking-wider text-navidad-verde">Sala Activa</span>
+                <h2 id="active-room-name" class="text-lg sm:text-xl font-bold text-navidad-rojo leading-tight">Cargando...</h2>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3 text-xs text-stone-600 mt-1">
+                    <span class="flex items-center gap-1"><i data-lucide="wallet" class="w-3.5 h-3.5 text-navidad-dorado"></i> <span id="active-room-budget">-</span></span>
+                    <span class="flex items-center gap-1"><i data-lucide="calendar" class="w-3.5 h-3.5 text-navidad-dorado"></i> <span id="active-room-date">-</span></span>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="bg-navidad-cremaOscuro border border-navidad-dorado/60 px-3 py-2 rounded-xl text-center">
+                    <span class="block text-[10px] uppercase font-bold text-stone-500">Código de Sala</span>
+                    <span id="active-room-code" class="font-mono text-lg font-extrabold text-navidad-verde tracking-widest">------</span>
+                </div>
+                <button onclick="copyRoomCode()" title="Copiar código" class="p-3 bg-navidad-verde hover:bg-navidad-verdeClaro text-white rounded-xl shadow transition active:scale-95">
+                    <i data-lucide="copy" class="w-5 h-5"></i>
+                </button>
+                <button onclick="leaveRoom()" title="Salir de la sala" class="p-3 bg-stone-200 hover:bg-stone-300 text-stone-700 rounded-xl transition active:scale-95">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ==================== VISTA 1: INICIO (CREAR O UNIRSE) ==================== -->
+        <main id="view-home" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                <!-- Tarjeta: Unirse a Sala Existente -->
+                <div class="bg-navidad-crema rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-navidad-dorado/60 flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 bg-navidad-verde/10 text-navidad-verde rounded-2xl flex items-center justify-center mb-4">
+                            <i data-lucide="users" class="w-6 h-6"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-navidad-verde mb-2">Unirse a una Sala</h2>
+                        <p class="text-sm text-stone-600 mb-6">
+                            ¿Ya crearon el grupo? Ingresa el código de 6 letras para registrarte o ver tu resultado.
+                        </p>
+                        <form id="form-join-room" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1.5">Código de la Sala</label>
+                                <input type="text" id="join-code-input" maxlength="6" placeholder="EJ: NAV26X" required
+                                    class="w-full px-4 py-3.5 rounded-xl border-2 border-stone-300 focus:border-navidad-verde focus:ring-0 uppercase font-mono text-center text-xl font-bold tracking-widest bg-white">
+                            </div>
+                            <button type="submit" id="btn-join-room"
+                                class="w-full py-3.5 px-6 rounded-xl bg-navidad-verde hover:bg-navidad-verdeClaro text-white font-bold shadow-lg transition flex items-center justify-center gap-2 active:scale-[0.99]">
+                                <span>Entrar a la Sala</span>
+                                <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                            </button>
+                        </form>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-stone-200 text-xs text-stone-500 flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-navidad-verde shrink-0"></i>
+                        <span>Conexión en tiempo real sincronizada para todos.</span>
+                    </div>
+                </div>
+
+                <!-- Tarjeta: Crear Nueva Sala -->
+                <div class="bg-navidad-crema rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-navidad-rojo/40 flex flex-col justify-between">
+                    <div>
+                        <div class="w-12 h-12 bg-navidad-rojo/10 text-navidad-rojo rounded-2xl flex items-center justify-center mb-4">
+                            <i data-lucide="sparkles" class="w-6 h-6"></i>
+                        </div>
+                        <h2 class="text-2xl font-bold text-navidad-rojo mb-2">Crear Nueva Sala</h2>
+                        <p class="text-sm text-stone-600 mb-5">
+                            Organiza el intercambio y genera un código único para compartir por WhatsApp.
+                        </p>
+                        <form id="form-create-room" class="space-y-3.5">
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">Nombre del Evento</label>
+                                <input type="text" id="create-name" placeholder="Ej: Navidad Familia Pérez" required maxlength="40"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-sm">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">Presupuesto</label>
+                                    <input type="text" id="create-budget" placeholder="Ej: $50.000 / $20 USD" required maxlength="25"
+                                        class="w-full px-3 py-2.5 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">Fecha Entrega</label>
+                                    <input type="date" id="create-date" required
+                                        class="w-full px-3 py-2.5 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-sm">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase tracking-wider text-stone-600 mb-1">
+                                    Fecha y Hora del Sorteo <span class="text-stone-400 font-normal">(Opcional)</span>
+                                </label>
+                                <input type="datetime-local" id="create-draw-datetime"
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-sm">
+                            </div>
+                            <button type="submit" id="btn-create-room"
+                                class="w-full py-3.5 px-6 rounded-xl bg-navidad-rojo hover:bg-navidad-rojoOscuro text-white font-bold shadow-lg transition flex items-center justify-center gap-2 mt-2 active:scale-[0.99]">
+                                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                                <span>Crear Sala Navideña</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== VISTA 2: SALA DE ESPERA Y REGISTRO ==================== -->
+        <section id="view-lobby" class="hidden space-y-6">
+            
+            <!-- Banner de Fecha, Hora y Cuenta Regresiva del Sorteo -->
+            <div id="countdown-banner" class="hidden bg-gradient-to-r from-navidad-rojoOscuro via-navidad-rojo to-navidad-rojoOscuro border-2 border-navidad-doradoClaro rounded-3xl p-5 sm:p-6 shadow-2xl text-white text-center relative overflow-hidden">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/25 text-navidad-doradoClaro text-xs font-bold uppercase tracking-wider mb-2">
+                    <i data-lucide="clock" class="w-4 h-4"></i>
+                    <span>Sorteo Programado: <span id="scheduled-draw-text">-</span></span>
+                </div>
+
+                <!-- Reloj de Cuenta Regresiva -->
+                <div id="countdown-timer-grid" class="grid grid-cols-4 gap-2 sm:gap-4 max-w-md mx-auto my-3">
+                    <div class="bg-black/30 backdrop-blur-sm border border-navidad-doradoClaro/30 rounded-2xl p-2.5 sm:p-3">
+                        <span id="cd-days" class="block font-mono text-2xl sm:text-4xl font-extrabold text-navidad-doradoClaro">00</span>
+                        <span class="text-[10px] sm:text-xs uppercase tracking-wider text-navidad-crema/80">Días</span>
+                    </div>
+                    <div class="bg-black/30 backdrop-blur-sm border border-navidad-doradoClaro/30 rounded-2xl p-2.5 sm:p-3">
+                        <span id="cd-hours" class="block font-mono text-2xl sm:text-4xl font-extrabold text-navidad-doradoClaro">00</span>
+                        <span class="text-[10px] sm:text-xs uppercase tracking-wider text-navidad-crema/80">Horas</span>
+                    </div>
+                    <div class="bg-black/30 backdrop-blur-sm border border-navidad-doradoClaro/30 rounded-2xl p-2.5 sm:p-3">
+                        <span id="cd-minutes" class="block font-mono text-2xl sm:text-4xl font-extrabold text-navidad-doradoClaro">00</span>
+                        <span class="text-[10px] sm:text-xs uppercase tracking-wider text-navidad-crema/80">Min</span>
+                    </div>
+                    <div class="bg-black/30 backdrop-blur-sm border border-navidad-doradoClaro/30 rounded-2xl p-2.5 sm:p-3">
+                        <span id="cd-seconds" class="block font-mono text-2xl sm:text-4xl font-extrabold text-white">00</span>
+                        <span class="text-[10px] sm:text-xs uppercase tracking-wider text-navidad-crema/80">Seg</span>
+                    </div>
+                </div>
+
+                <!-- Alerta Festiva al llegar a 00:00:00 -->
+                <div id="countdown-ready-alert" class="hidden mt-3 py-2.5 px-4 rounded-2xl bg-navidad-doradoClaro text-navidad-rojoOscuro font-bold text-sm sm:text-base shadow-lg animate-pulse flex items-center justify-center gap-2">
+                    <i data-lucide="bell-ring" class="w-5 h-5 shrink-0"></i>
+                    <span>🎅 ¡Llegó la hora del sorteo! El organizador ya puede iniciarlo.</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- Columna Izquierda: Formulario de Inscripción -->
+                <div class="lg:col-span-5 bg-navidad-crema rounded-3xl p-6 shadow-2xl border-2 border-navidad-dorado/60 h-fit">
+                    <div class="flex items-center gap-2.5 mb-4">
+                        <div class="p-2 bg-navidad-rojo text-white rounded-xl">
+                            <i data-lucide="user-plus" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-stone-800">¡Apúntate al Sorteo!</h3>
+                            <p class="text-xs text-stone-500">Regístrate desde tu propio dispositivo</p>
+                        </div>
+                    </div>
+
+                    <form id="form-register-participant" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-stone-600 mb-1">Tu Nombre o Apodo *</label>
+                            <input type="text" id="part-name" placeholder="Ej: Camila R." required maxlength="25"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-stone-600 mb-1">
+                                Lista de Deseos / Pistas <span class="text-stone-400 font-normal">(Opcional)</span>
+                            </label>
+                            <textarea id="part-wishlist" rows="3" maxlength="160"
+                                placeholder="Ej: Me gustan los libros de misterio, chocolates oscuros, medias navideñas talla M..."
+                                class="w-full px-3.5 py-2 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-sm resize-none"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold uppercase text-stone-600 mb-1">Crea un PIN Secreto (4 dígitos) *</label>
+                            <input type="password" id="part-pin" inputmode="numeric" pattern="\d{4}" maxlength="4" placeholder="••••" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:border-navidad-rojo focus:outline-none bg-white text-center font-mono text-lg tracking-[0.5em]">
+                            <p class="text-[11px] text-stone-500 mt-1 flex items-center gap-1">
+                                <i data-lucide="lock" class="w-3 h-3 text-navidad-dorado"></i>
+                                Lo necesitarás para abrir tu sobre secreto.
+                            </p>
+                        </div>
+
+                        <button type="submit" id="btn-register-participant"
+                            class="w-full py-3 px-4 rounded-xl bg-navidad-verde hover:bg-navidad-verdeClaro text-white font-bold shadow-md transition flex items-center justify-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            <span>Confirmar mi Participación</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Columna Derecha: Lista en Tiempo Real y Botón de Sorteo -->
+                <div class="lg:col-span-7 bg-navidad-crema rounded-3xl p-6 shadow-2xl border-2 border-navidad-dorado/60 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4 pb-3 border-b border-stone-200">
+                            <div class="flex items-center gap-2">
+                                <span class="relative flex h-3 w-3">
+                                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                  <span class="relative inline-flex rounded-full h-3 w-3 bg-green-600"></span>
+                                </span>
+                                <h3 class="text-lg font-bold text-stone-800">Participantes en Sala</h3>
+                            </div>
+                            <span id="participant-count-badge" class="px-3 py-1 rounded-full bg-navidad-rojo text-white text-xs font-bold">
+                                0 listos
+                            </span>
+                        </div>
+
+                        <!-- Lista Dinámica de Participantes -->
+                        <div id="participants-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                            <!-- Se llena dinámicamente con Firestore -->
+                            <div class="text-center py-8 text-stone-400 text-sm">
+                                Aún no hay participantes. ¡Sé el primero en registrarte!
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel de Control del Sorteo -->
+                    <div class="mt-6 pt-5 border-t-2 border-dashed border-navidad-dorado/50">
+                        <div id="draw-requirement-msg" class="text-xs text-center text-amber-800 bg-amber-100/80 border border-amber-300 rounded-xl p-2.5 mb-3">
+                            Se necesitan al menos <strong>3 participantes</strong> registrados para iniciar el sorteo.
+                        </div>
+                        <button id="btn-start-draw" disabled onclick="triggerDrawConfirmation()"
+                            class="w-full py-4 px-6 rounded-2xl font-bold text-white shadow-xl transition flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed gold-shimmer text-base sm:text-lg">
+                            <i data-lucide="wand-2" class="w-6 h-6"></i>
+                            <span>¡Realizar Sorteo Ahora!</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VISTA 3: SORTEO REALIZADO (DESCUBRIR AMIGO) ==================== -->
+        <section id="view-reveal" class="hidden space-y-6">
+            
+            <div class="bg-navidad-crema rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-navidad-dorado max-w-xl mx-auto text-center">
+                
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-green-100 text-navidad-verde text-xs font-bold mb-3">
+                    <i data-lucide="check-circle" class="w-4 h-4"></i>
+                    <span>¡El sorteo se ha completado con éxito!</span>
+                </div>
+
+                <h2 class="text-2xl sm:text-3xl font-bold text-navidad-rojo mb-2">Descubre tu Amigo Secreto</h2>
+                <p class="text-sm text-stone-600 mb-6">
+                    Selecciona tu nombre en la lista e ingresa tu PIN secreto de 4 dígitos para abrir tu sobre navideño.
+                </p>
+
+                <!-- Paso A: Autenticación con PIN -->
+                <div id="reveal-auth-box" class="space-y-4 text-left bg-white p-5 rounded-2xl border border-stone-200 shadow-inner">
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-stone-600 mb-1.5">1. ¿Quién eres tú?</label>
+                        <select id="reveal-select-user" class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:border-navidad-verde focus:outline-none bg-navidad-crema/40 font-medium text-stone-800">
+                            <option value="">-- Selecciona tu nombre --</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase text-stone-600 mb-1.5">2. Ingresa tu PIN Secreto (4 dígitos)</label>
+                        <input type="password" id="reveal-pin-input" inputmode="numeric" maxlength="4" placeholder="••••"
+                            class="w-full px-4 py-3 rounded-xl border border-stone-300 focus:border-navidad-verde focus:outline-none text-center font-mono text-2xl tracking-[0.6em]">
+                    </div>
+
+                    <button id="btn-unlock-result" onclick="verifyPinAndReveal()"
+                        class="w-full py-3.5 px-6 rounded-xl bg-navidad-rojo hover:bg-navidad-rojoOscuro text-white font-bold shadow-lg transition flex items-center justify-center gap-2">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                        <span>Desbloquear mi Sobre</span>
+                    </button>
+                </div>
+
+                <!-- Paso B: Sobre Interactivo / Tarjeta Raspa y Gana -->
+                <div id="reveal-envelope-stage" class="hidden mt-4">
+                    <div class="envelope-container w-full max-w-md mx-auto">
+                        <div id="secret-card-flip" class="card-flip relative w-full min-h-[310px] cursor-pointer" onclick="flipSecretCard()">
+                            
+                            <!-- Frente del Sobre (Cerrado) -->
+                            <div class="card-front absolute inset-0 rounded-3xl bg-gradient-to-br from-navidad-rojo via-red-700 to-navidad-rojoOscuro border-4 border-navidad-doradoClaro p-6 flex flex-col items-center justify-center text-white shadow-2xl">
+                                <div class="w-20 h-20 rounded-full bg-navidad-doradoClaro/20 border-2 border-navidad-doradoClaro flex items-center justify-center mb-4 animate-bounce">
+                                    <i data-lucide="gift" class="w-10 h-10 text-navidad-doradoClaro"></i>
+                                </div>
+                                <span class="text-xs uppercase tracking-widest text-navidad-doradoClaro font-bold mb-1">Confidencial para</span>
+                                <h3 id="envelope-owner-name" class="text-2xl font-bold mb-4">Participante</h3>
+                                <div class="px-5 py-2.5 rounded-full bg-white text-navidad-rojo font-bold text-sm shadow-md flex items-center gap-2">
+                                    <i data-lucide="sparkles" class="w-4 h-4 text-navidad-dorado"></i>
+                                    <span>Toca aquí para abrir tu regalo</span>
+                                </div>
+                            </div>
+
+                            <!-- Reverso del Sobre (Resultado Revelado) -->
+                            <div class="card-back absolute inset-0 rounded-3xl bg-gradient-to-b from-navidad-crema to-amber-50 border-4 border-navidad-verde p-6 flex flex-col justify-between text-center shadow-2xl">
+                                <div>
+                                    <span class="inline-block px-3 py-1 rounded-full bg-navidad-verde/10 text-navidad-verde text-xs font-bold uppercase tracking-wider mb-2">
+                                        🎄 Tu Amigo Secreto es 🎄
+                                    </span>
+                                    <h3 id="revealed-target-name" class="font-festivo text-4xl sm:text-5xl text-navidad-rojo my-2 drop-shadow-sm">
+                                        Nombre
+                                    </h3>
+                                </div>
+
+                                <div class="bg-white/90 border border-navidad-dorado/50 rounded-2xl p-3.5 text-left my-2 shadow-sm">
+                                    <span class="text-[11px] font-bold uppercase text-navidad-dorado flex items-center gap-1 mb-1">
+                                        <i data-lucide="scroll-text" class="w-3.5 h-3.5"></i> Lista de Deseos / Pistas:
+                                    </span>
+                                    <p id="revealed-target-wishlist" class="text-sm text-stone-700 italic">
+                                        No dejó pistas específicas. ¡Sorpréndelo!
+                                    </p>
+                                </div>
+
+                                <div class="flex items-center justify-between text-xs text-stone-500 pt-2 border-t border-stone-200">
+                                    <span>Presupuesto: <strong id="revealed-budget" class="text-stone-700">-</strong></span>
+                                    <span>Entrega: <strong id="revealed-date" class="text-stone-700">-</strong></span>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <button onclick="resetRevealView()" class="mt-6 text-xs font-semibold text-stone-500 hover:text-navidad-rojo underline flex items-center justify-center gap-1 mx-auto">
+                        <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+                        <span>Ocultar resultado / Consultar otro participante</span>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Estado de participantes en la vista final -->
+            <div class="max-w-xl mx-auto bg-navidad-crema/90 rounded-2xl p-4 border border-navidad-dorado/40">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-stone-600 mb-2 flex items-center gap-1.5">
+                    <i data-lucide="users" class="w-4 h-4 text-navidad-verde"></i> Participantes en este intercambio:
+                </h4>
+                <div id="reveal-participants-pills" class="flex flex-wrap gap-2"></div>
+            </div>
+
+        </section>
+
+        <!-- Pie de página -->
+        <footer class="text-center text-navidad-cremaOscuro/60 text-xs mt-10 pb-4">
+            Hecho con espíritu navideño ✨ • Los resultados están protegidos con tu PIN personal.
+        </footer>
+
+    </div>
+
+    <!-- ==================== LÓGICA FIREBASE Y APLICACIÓN ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Configuración inicial de Firebase desde variables del entorno
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'amigo-secreto-navidad';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let app, auth, db;
+        let currentUser = null;
+        let currentRoomCode = null;
+        let roomData = null;
+        let participantsList = [];
+        let unsubscribeRoom = null;
+        let unsubscribeParticipants = null;
+        let countdownInterval = null;
+        let isCardFlipped = false;
+
+        // Inicializar iconos de Lucide
+        lucide.createIcons();
+        createSnowflakes();
+
+        // Establecer fecha por defecto (24 de diciembre del año actual) y hora sugerida del sorteo
+        const dateInput = document.getElementById('create-date');
+        if (dateInput) {
+            const currentYear = new Date().getFullYear();
+            dateInput.value = `${currentYear}-12-24`;
+        }
+        const drawDateTimeInput = document.getElementById('create-draw-datetime');
+        if (drawDateTimeInput) {
+            const soon = new Date(Date.now() + 60 * 60 * 1000); // +1 hora por defecto
+            soon.setMinutes(soon.getMinutes() - soon.getTimezoneOffset());
+            drawDateTimeInput.value = soon.toISOString().slice(0, 16);
+        }
+
+        // ==================== INICIALIZACIÓN DE AUTH Y FIRESTORE ====================
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                showToast("Error de configuración de base de datos.", "error");
+                return;
+            }
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // REGLA 3: Autenticar ANTES de cualquier consulta
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentUser = cred.user;
+                }
+            } catch (error) {
+                console.error("Error de autenticación:", error);
+                showToast("No se pudo conectar al servidor en tiempo real.", "error");
+            }
+        }
+
+        await initFirebase();
+
+        // ==================== FUNCIONES DE UTILIDAD Y SEGURIDAD ====================
+
+        // Genera un código de sala amigable de 6 caracteres (sin letras confusas como O, 0, I, 1)
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        // Hash SHA-256 sencillo para proteger el PIN en base de datos
+        async function hashPin(pin, salt) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(`${salt}:${pin}:navidad`);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // Cifrado XOR + Base64 vinculado al PIN del usuario para que nadie vea asignaciones ajenas en la BD
+        function encryptAssignment(targetId, pin) {
+            const text = `SECRET::${targetId}`;
+            let result = '';
+            for (let i = 0; i < text.length; i++) {
+                result += String.fromCharCode(text.charCodeAt(i) ^ pin.charCodeAt(i % pin.length));
+            }
+            return btoa(result);
+        }
+
+        function decryptAssignment(cipherText, pin) {
+            try {
+                const decoded = atob(cipherText);
+                let result = '';
+                for (let i = 0; i < decoded.length; i++) {
+                    result += String.fromCharCode(decoded.charCodeAt(i) ^ pin.charCodeAt(i % pin.length));
+                }
+                if (result.startsWith('SECRET::')) {
+                    return result.replace('SECRET::', '');
+                }
+                return null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        // Algoritmo de Derangement (Permutación sin puntos fijos y evitando ciclos de 2 si N >= 3)
+        // Garantiza un ciclo único (Hamiltoniano) donde A->B->C->...->A, así nadie se saca a sí mismo ni hay parejas mutuas cerradas.
+        function generateSecretSantaAssignments(participants) {
+            const shuffled = [...participants];
+            // Algoritmo Fisher-Yates para mezclar aleatoriamente
+            for (let i = shuffled.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+            }
+
+            const assignments = {};
+            for (let i = 0; i < shuffled.length; i++) {
+                const giver = shuffled[i];
+                const receiver = shuffled[(i + 1) % shuffled.length];
+                assignments[giver.id] = receiver.id;
+            }
+            return assignments;
+        }
+
+        // ==================== GESTIÓN DE SALAS (CREAR / UNIRSE) ====================
+
+        // Crear nueva sala
+        document.getElementById('form-create-room').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return showToast("Conectando con el servidor, intenta de nuevo...", "info");
+
+            const name = document.getElementById('create-name').value.trim();
+            const budget = document.getElementById('create-budget').value.trim();
+            const date = document.getElementById('create-date').value;
+            const drawDateTime = document.getElementById('create-draw-datetime').value;
+
+            if (!name || !budget || !date) return;
+
+            const btn = document.getElementById('btn-create-room');
+            btn.disabled = true;
+            btn.innerHTML = `<span>Creando sala...</span>`;
+
+            try {
+                const code = generateRoomCode();
+                // REGLA 1: Ruta estricta /artifacts/{appId}/public/data/{collectionName}
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+                
+                await setDoc(roomRef, {
+                    code: code,
+                    name: name,
+                    budget: budget,
+                    eventDate: date,
+                    drawDateTime: drawDateTime || null,
+                    status: 'waiting', // 'waiting' | 'drawn'
+                    createdAt: Date.now(),
+                    createdBy: currentUser.uid
+                });
+
+                showToast(`¡Sala ${code} creada con éxito!`, "success");
+                enterRoom(code);
+            } catch (error) {
+                console.error("Error al crear sala:", error);
+                showToast("Ocurrió un error al crear la sala.", "error");
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5"></i><span>Crear Sala Navideña</span>`;
+                lucide.createIcons();
+            }
+        });
+
+        // Unirse a sala existente
+        document.getElementById('form-join-room').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser) return showToast("Conectando con el servidor, intenta de nuevo...", "info");
+
+            const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+            if (code.length < 4) return showToast("Ingresa un código válido.", "error");
+
+            const btn = document.getElementById('btn-join-room');
+            btn.disabled = true;
+
+            try {
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+                const snap = await getDoc(roomRef);
+
+                if (!snap.exists()) {
+                    showToast("No encontramos ninguna sala con ese código. Verifica e intenta de nuevo.", "error");
+                } else {
+                    showToast(`¡Bienvenido a ${snap.data().name}!`, "success");
+                    enterRoom(code);
+                }
+            } catch (error) {
+                console.error("Error al buscar sala:", error);
+                showToast("Error al verificar el código de sala.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // Suscribirse en tiempo real a la sala y sus participantes
+        function enterRoom(code) {
+            if (!currentUser) return;
+            currentRoomCode = code;
+
+            // Limpiar suscripciones previas si existen
+            if (unsubscribeRoom) unsubscribeRoom();
+            if (unsubscribeParticipants) unsubscribeParticipants();
+
+            // Mostrar barra superior de sala
+            document.getElementById('view-home').classList.add('hidden');
+            document.getElementById('room-header-bar').classList.remove('hidden');
+            document.getElementById('active-room-code').textContent = code;
+
+            // 1. Escuchar cambios de la sala
+            const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+            unsubscribeRoom = onSnapshot(roomRef, (docSnap) => {
+                if (!docSnap.exists()) {
+                    showToast("La sala ya no existe.", "error");
+                    leaveRoom();
+                    return;
+                }
+                roomData = docSnap.data();
+                updateRoomUI();
+            }, (error) => {
+                console.error("Error escuchando sala:", error);
+                showToast("Error de sincronización con la sala.", "error");
+            });
+
+            // 2. Escuchar lista de participantes de esta sala (REGLA 2: sin orderBy ni where compuesto)
+            const partsCol = collection(db, 'artifacts', appId, 'public', 'data', `participants_${code}`);
+            unsubscribeParticipants = onSnapshot(partsCol, (querySnap) => {
+                const list = [];
+                querySnap.forEach((doc) => {
+                    list.push({ id: doc.id, ...doc.data() });
+                });
+                // Ordenar en memoria por fecha de registro
+                list.sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+                participantsList = list;
+                renderParticipantsUI();
+            }, (error) => {
+                console.error("Error escuchando participantes:", error);
+            });
+        }
+
+        // Actualizar interfaz según el estado de la sala ('waiting' vs 'drawn')
+        function updateRoomUI() {
+            if (!roomData) return;
+
+            document.getElementById('active-room-name').textContent = roomData.name;
+            document.getElementById('active-room-budget').textContent = roomData.budget;
+            document.getElementById('active-room-date').textContent = formatDate(roomData.eventDate);
+
+            if (roomData.status === 'waiting') {
+                document.getElementById('view-lobby').classList.remove('hidden');
+                document.getElementById('view-reveal').classList.add('hidden');
+                setupCountdownTimer(roomData.drawDateTime);
+            } else if (roomData.status === 'drawn') {
+                stopCountdownTimer();
+                document.getElementById('view-lobby').classList.add('hidden');
+                document.getElementById('view-reveal').classList.remove('hidden');
+                populateRevealDropdown();
+            }
+        }
+
+        // Configurar y actualizar el reloj de cuenta regresiva sincronizado
+        function setupCountdownTimer(drawDateTimeStr) {
+            stopCountdownTimer();
+            const banner = document.getElementById('countdown-banner');
+            const scheduledText = document.getElementById('scheduled-draw-text');
+            const timerGrid = document.getElementById('countdown-timer-grid');
+            const readyAlert = document.getElementById('countdown-ready-alert');
+
+            if (!drawDateTimeStr) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            const targetTime = new Date(drawDateTimeStr).getTime();
+            if (isNaN(targetTime)) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            banner.classList.remove('hidden');
+            scheduledText.textContent = formatDateTime(drawDateTimeStr);
+
+            const updateTick = () => {
+                const now = Date.now();
+                const diff = targetTime - now;
+
+                if (diff <= 0) {
+                    document.getElementById('cd-days').textContent = '00';
+                    document.getElementById('cd-hours').textContent = '00';
+                    document.getElementById('cd-minutes').textContent = '00';
+                    document.getElementById('cd-seconds').textContent = '00';
+                    timerGrid.classList.add('opacity-60');
+                    readyAlert.classList.remove('hidden');
+                    stopCountdownTimer();
+                    return;
+                }
+
+                timerGrid.classList.remove('opacity-60');
+                readyAlert.classList.add('hidden');
+
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+                const minutes = Math.floor((diff / 1000 / 60) % 60);
+                const seconds = Math.floor((diff / 1000) % 60);
+
+                document.getElementById('cd-days').textContent = String(days).padStart(2, '0');
+                document.getElementById('cd-hours').textContent = String(hours).padStart(2, '0');
+                document.getElementById('cd-minutes').textContent = String(minutes).padStart(2, '0');
+                document.getElementById('cd-seconds').textContent = String(seconds).padStart(2, '0');
+            };
+
+            updateTick();
+            countdownInterval = setInterval(updateTick, 1000);
+        }
+
+        function stopCountdownTimer() {
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+        }
+
+        // ==================== REGISTRO DE PARTICIPANTES ====================
+
+        document.getElementById('form-register-participant').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUser || !currentRoomCode) return;
+
+            const name = document.getElementById('part-name').value.trim();
+            const wishlist = document.getElementById('part-wishlist').value.trim();
+            const pin = document.getElementById('part-pin').value.trim();
+
+            if (!name) return showToast("Por favor escribe tu nombre.", "error");
+            if (!/^\d{4}$/.test(pin)) return showToast("El PIN debe ser exactamente de 4 números.", "error");
+
+            // Verificar que no exista otro participante con el mismo nombre exacto
+            const duplicate = participantsList.find(p => p.name.toLowerCase() === name.toLowerCase());
+            if (duplicate) {
+                return showToast("Ya existe alguien registrado con ese nombre. Agrega tu apellido o inicial.", "error");
+            }
+
+            const btn = document.getElementById('btn-register-participant');
+            btn.disabled = true;
+
+            try {
+                const partId = crypto.randomUUID();
+                const pinHash = await hashPin(pin, partId);
+
+                const partRef = doc(db, 'artifacts', appId, 'public', 'data', `participants_${currentRoomCode}`, partId);
+                await setDoc(partRef, {
+                    name: name,
+                    wishlist: wishlist || "Sin preferencias específicas. ¡Sorpréndeme!",
+                    pinHash: pinHash,
+                    // Guardamos temporalmente el PIN ofuscado solo hasta que se ejecute el sorteo y se cifre la asignación
+                    tempKey: btoa(`${partId}:${pin}`),
+                    encryptedTarget: null,
+                    joinedAt: Date.now(),
+                    uid: currentUser.uid
+                });
+
+                document.getElementById('form-register-participant').reset();
+                showToast(`¡Listo ${name}! Ya estás en la lista del sorteo.`, "success");
+            } catch (error) {
+                console.error("Error al registrar participante:", error);
+                showToast("No se pudo completar tu registro.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // Renderizar lista de participantes en sala de espera y vista final
+        function renderParticipantsUI() {
+            const container = document.getElementById('participants-list');
+            const badge = document.getElementById('participant-count-badge');
+            const btnDraw = document.getElementById('btn-start-draw');
+            const reqMsg = document.getElementById('draw-requirement-msg');
+            const pillsContainer = document.getElementById('reveal-participants-pills');
+
+            const count = participantsList.length;
+            badge.textContent = `${count} ${count === 1 ? 'listo' : 'listos'}`;
+
+            // Habilitar botón de sorteo si hay al menos 3 personas
+            if (count >= 3) {
+                btnDraw.disabled = false;
+                reqMsg.innerHTML = `¡Todo listo! Hay <strong>${count} participantes</strong>. Cuando todos estén dentro, pulsa el botón dorado.`;
+                reqMsg.className = "text-xs text-center text-green-800 bg-green-100 border border-green-300 rounded-xl p-2.5 mb-3";
+            } else {
+                btnDraw.disabled = true;
+                const faltan = 3 - count;
+                reqMsg.innerHTML = `Se necesitan al menos <strong>3 participantes</strong> para sortear (falta${faltan > 1 ? 'n' : ''} ${faltan}).`;
+                reqMsg.className = "text-xs text-center text-amber-800 bg-amber-100/80 border border-amber-300 rounded-xl p-2.5 mb-3";
+            }
+
+            if (count === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-stone-400 text-sm">
+                        Aún no hay participantes. ¡Sé el primero en registrarte!
+                    </div>`;
+            } else {
+                container.innerHTML = participantsList.map((p, idx) => `
+                    <div class="flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-stone-200 shadow-sm">
+                        <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-full bg-gradient-to-br from-navidad-rojo to-navidad-verde text-white font-bold flex items-center justify-center text-sm shadow">
+                                ${p.name.charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                                <p class="font-bold text-stone-800 text-sm">${escapeHtml(p.name)}</p>
+                                <p class="text-[11px] text-stone-500 flex items-center gap-1">
+                                    <i data-lucide="gift" class="w-3 h-3 text-navidad-dorado"></i>
+                                    ${p.wishlist && !p.wishlist.startsWith('Sin preferencias') ? 'Con lista de deseos' : 'Regalo sorpresa'}
+                                </p>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-green-50 text-navidad-verde text-[11px] font-semibold border border-green-200 flex items-center gap-1">
+                            <i data-lucide="lock" class="w-3 h-3"></i> PIN Listo
+                        </span>
+                    </div>
+                `).join('');
+            }
+
+            // Actualizar pills en vista de descubrimiento
+            if (pillsContainer) {
+                pillsContainer.innerHTML = participantsList.map(p => `
+                    <span class="px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-medium text-stone-700 shadow-sm">
+                        🎄 ${escapeHtml(p.name)}
+                    </span>
+                `).join('');
+            }
+
+            if (roomData && roomData.status === 'drawn') {
+                populateRevealDropdown();
+            }
+
+            lucide.createIcons();
+        }
+
+        // ==================== EJECUCIÓN DEL SORTEO ====================
+
+        window.triggerDrawConfirmation = function() {
+            if (participantsList.length < 3) return;
+            openConfirmModal(
+                "¿Iniciar el Sorteo Navideño?",
+                `Se realizará el sorteo entre los ${participantsList.length} participantes registrados. Una vez iniciado, no se podrán agregar más personas y cada quien podrá descubrir su amigo secreto con su PIN.`,
+                executeSecretSantaDraw
+            );
+        };
+
+        async function executeSecretSantaDraw() {
+            if (!currentUser || !currentRoomCode || participantsList.length < 3) return;
+
+            const btnDraw = document.getElementById('btn-start-draw');
+            btnDraw.disabled = true;
+            btnDraw.innerHTML = `<span>Mezclando nombres...</span>`;
+
+            try {
+                // Generar asignaciones sin puntos fijos ni ciclos de 2
+                const assignmentsMap = generateSecretSantaAssignments(participantsList);
+
+                // Cifrar cada asignación con el PIN de su respectivo dueño y borrar la clave temporal
+                const updatePromises = participantsList.map(async (giver) => {
+                    const targetId = assignmentsMap[giver.id];
+                    let rawPin = "0000";
+                    if (giver.tempKey) {
+                        const decoded = atob(giver.tempKey);
+                        rawPin = decoded.split(':')[1] || "0000";
+                    }
+                    const encryptedTarget = encryptAssignment(targetId, rawPin);
+
+                    const partRef = doc(db, 'artifacts', appId, 'public', 'data', `participants_${currentRoomCode}`, giver.id);
+                    return updateDoc(partRef, {
+                        encryptedTarget: encryptedTarget,
+                        tempKey: null // Eliminamos cualquier rastro del PIN plano en la BD
+                    });
+                });
+
+                await Promise.all(updatePromises);
+
+                // Cambiar estado de la sala a 'drawn' para que todos pasen automáticamente a la pantalla de descubrimiento
+                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomCode);
+                await updateDoc(roomRef, {
+                    status: 'drawn',
+                    drawnAt: Date.now()
+                });
+
+                showToast("¡Sorteo completado! Ya pueden abrir sus sobres.", "success");
+                launchConfetti();
+            } catch (error) {
+                console.error("Error durante el sorteo:", error);
+                showToast("Hubo un error al procesar el sorteo. Intenta nuevamente.", "error");
+                btnDraw.disabled = false;
+                btnDraw.innerHTML = `<i data-lucide="wand-2" class="w-6 h-6"></i><span>¡Realizar Sorteo Ahora!</span>`;
+                lucide.createIcons();
+            }
+        }
+
+        // ==================== DESCUBRIMIENTO CON PIN Y SOBRE ANIMADO ====================
+
+        function populateRevealDropdown() {
+            const select = document.getElementById('reveal-select-user');
+            const currentVal = select.value;
+            select.innerHTML = `<option value="">-- Selecciona tu nombre --</option>` +
+                participantsList.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+            if (currentVal) select.value = currentVal;
+        }
+
+        window.verifyPinAndReveal = async function() {
+            const selectedId = document.getElementById('reveal-select-user').value;
+            const enteredPin = document.getElementById('reveal-pin-input').value.trim();
+
+            if (!selectedId) return showToast("Selecciona tu nombre de la lista.", "error");
+            if (!/^\d{4}$/.test(enteredPin)) return showToast("Ingresa tu PIN de 4 dígitos.", "error");
+
+            const participant = participantsList.find(p => p.id === selectedId);
+            if (!participant) return;
+
+            // Verificar Hash del PIN
+            const enteredHash = await hashPin(enteredPin, participant.id);
+            if (enteredHash !== participant.pinHash) {
+                showToast("PIN incorrecto. Verifica tus 4 dígitos secretos.", "error");
+                document.getElementById('reveal-pin-input').value = '';
+                return;
+            }
+
+            // Descifrar asignación
+            const targetId = decryptAssignment(participant.encryptedTarget, enteredPin);
+            const targetParticipant = participantsList.find(p => p.id === targetId);
+
+            if (!targetParticipant) {
+                return showToast("No se pudo descifrar tu asignación. Contacta al organizador.", "error");
+            }
+
+            // Preparar datos en el sobre 3D
+            isCardFlipped = false;
+            document.getElementById('secret-card-flip').classList.remove('flipped');
+            document.getElementById('envelope-owner-name').textContent = participant.name;
+            document.getElementById('revealed-target-name').textContent = targetParticipant.name;
+            document.getElementById('revealed-target-wishlist').textContent = targetParticipant.wishlist;
+            document.getElementById('revealed-budget').textContent = roomData.budget;
+            document.getElementById('revealed-date').textContent = formatDate(roomData.eventDate);
+
+            // Cambiar de caja de PIN al sobre animado
+            document.getElementById('reveal-auth-box').classList.add('hidden');
+            document.getElementById('reveal-envelope-stage').classList.remove('hidden');
+            document.getElementById('reveal-pin-input').value = '';
+        };
+
+        window.flipSecretCard = function() {
+            const card = document.getElementById('secret-card-flip');
+            if (!isCardFlipped) {
+                card.classList.add('flipped');
+                isCardFlipped = true;
+                launchConfetti();
+            }
+        };
+
+        window.resetRevealView = function() {
+            isCardFlipped = false;
+            document.getElementById('secret-card-flip').classList.remove('flipped');
+            document.getElementById('reveal-envelope-stage').classList.add('hidden');
+            document.getElementById('reveal-auth-box').classList.remove('hidden');
+            document.getElementById('reveal-select-user').value = '';
+            document.getElementById('reveal-pin-input').value = '';
+        };
+
+        // ==================== UTILIDADES DE INTERFAZ ====================
+
+        window.copyRoomCode = function() {
+            if (!currentRoomCode) return;
+            const shareText = `🎄 ¡Únete a nuestro Amigo Secreto Navideño "${roomData?.name || ''}"! Entra a la app e ingresa el código de sala: ${currentRoomCode}`;
+            
+            // Uso de execCommand('copy') para compatibilidad garantizada en iframes
+            const tempInput = document.createElement('textarea');
+            tempInput.value = shareText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(`¡Invitación y código ${currentRoomCode} copiados! Pégalo en WhatsApp.`, "success");
+            } catch (err) {
+                showToast(`Código de sala: ${currentRoomCode}`, "info");
+            }
+            document.body.removeChild(tempInput);
+        };
+
+        window.leaveRoom = function() {
+            stopCountdownTimer();
+            if (unsubscribeRoom) unsubscribeRoom();
+            if (unsubscribeParticipants) unsubscribeParticipants();
+            currentRoomCode = null;
+            roomData = null;
+            participantsList = [];
+            resetRevealView();
+
+            document.getElementById('room-header-bar').classList.add('hidden');
+            document.getElementById('countdown-banner').classList.add('hidden');
+            document.getElementById('view-lobby').classList.add('hidden');
+            document.getElementById('view-reveal').classList.add('hidden');
+            document.getElementById('view-home').classList.remove('hidden');
+        };
+
+        // Sistema de Notificaciones Toast
+        function showToast(message, type = "info") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-navidad-verde border-navidad-doradoClaro text-white',
+                error: 'bg-navidad-rojo border-white/40 text-white',
+                info: 'bg-stone-800 border-navidad-dorado text-white'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3.5 rounded-2xl border shadow-2xl transform transition-all duration-300 translate-y-[-20px] opacity-0 ${colors[type]}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type]}" class="w-5 h-5 shrink-0"></i>
+                <p class="text-xs sm:text-sm font-medium leading-snug">${escapeHtml(message)}</p>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-[-20px]', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // Modal de Confirmación Personalizado
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const box = document.getElementById('confirm-modal-box');
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            requestAnimationFrame(() => {
+                box.classList.remove('scale-95', 'opacity-0');
+            });
+
+            const close = () => {
+                box.classList.add('scale-95', 'opacity-0');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }, 200);
+            };
+
+            document.getElementById('confirm-cancel-btn').onclick = close;
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        function launchConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({
+                    particleCount: 80,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#B91C1C', '#14532D', '#FBBF24', '#FFFFFF']
+                });
+            }
+        }
+
+        function createSnowflakes() {
+            const container = document.getElementById('snow-container');
+            const flakes = ['❄', '❅', '❆', '•'];
+            for (let i = 0; i < 28; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.textContent = flakes[Math.floor(Math.random() * flakes.length)];
+                flake.style.left = `${Math.random() * 100}vw`;
+                flake.style.fontSize = `${Math.random() * 14 + 10}px`;
+                flake.style.animationDuration = `${Math.random() * 8 + 7}s`;
+                flake.style.animationDelay = `${Math.random() * 5}s`;
+                container.appendChild(flake);
+            }
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '-';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+            return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+        }
+
+        function formatDateTime(dateTimeStr) {
+            if (!dateTimeStr) return '-';
+            const dateObj = new Date(dateTimeStr);
+            if (isNaN(dateObj.getTime())) return dateTimeStr;
+            return dateObj.toLocaleString('es-ES', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
